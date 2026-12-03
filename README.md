@@ -4,32 +4,19 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/evalite.svg)](https://pypi.org/project/evalite/)
 [![License: MIT](https://img.shields.io/pypi/l/evalite.svg)](https://github.com/githyuvi/evalite/blob/main/LICENSE)
 
-## Introduction
+A lightweight evaluation framework for LLM systems.
 
-**evalite** is a lightweight, fully customizable framework for evaluating
-LLM systems. Every extension point, agents and scorers alike, is a plain
-structural contract: an object with the right method, nothing to import
-from evalite and nothing to inherit from.
+`evalite` helps you test agents, pipelines, and multi-turn conversations as real black-box systems. You plug in an agent with a plain async `send(messages)` method, define a test case, and score the result with built-in or custom scorers — without forcing you to subclass anything or rewrite your app around the framework.
 
-evalite incorporates a range of built-in scorers: exact/substring match,
-JSON path, regex, tool-call verification, semantic similarity, and an
-LLM-judge pipeline (extract, classify, weighted score) that works across
-OpenAI, Anthropic, Azure OpenAI, Ollama, or any LiteLLM-supported model.
-It can cover any kind of evaluation, from a simple string check to a full
-graded rubric.
+## Why evalite?
 
-evalite can evaluate:
+- Evaluate any LLM system end-to-end, from a single model call to a tool-using agent or RAG pipeline.
+- Run single-turn and multi-turn tests with the same workflow.
+- Use built-in scorers for exact match, substring checks, regex, JSON paths, tool calls, semantic similarity, and LLM-judged grading.
+- Keep your evaluator code plain and minimal: each extension point is just a protocol with the required method.
+- Add persistence, a REST/WebSocket API, and extra model support only when you need them.
 
-- **Any LLM system end-to-end, as a black box.** A single LLM call, a
-  tool-using agent, or a RAG pipeline, through a plain `send(messages)`
-  method.
-- **Multi-turn conversations**, with scripted or LLM-generated follow-up
-  turns.
-- **Individual scorers on their own**, without the runner or CLI.
-
-Required dependencies are minimal (`pydantic`, `pyyaml`, `typer`, `httpx`).
-Persistent storage, LLM-judge scoring, semantic similarity, and the API
-server are opt-in extras.
+Required dependencies are intentionally small: `pydantic`, `pyyaml`, `typer`, and `httpx`. Storage, semantic similarity, LLM judge integrations, and the API server are optional extras.
 
 ## Install
 
@@ -37,18 +24,18 @@ server are opt-in extras.
 pip install evalite
 ```
 
-Optional extras, install only what you need:
+Optional extras:
 
 ```bash
-pip install "evalite[storage]"   # persist runs to SQLite/PostgreSQL
+pip install "evalite[storage]"   # SQLite/PostgreSQL persistence
 pip install "evalite[server]"    # REST + WebSocket API server
 pip install "evalite[semantic]"  # embedding-based similarity scorer
-pip install "evalite[litellm]"   # LLM judge via any LiteLLM-supported model
+pip install "evalite[litellm]"   # LLM judge through LiteLLM-supported models
 ```
 
 ## Quickstart
 
-**1. Write an agent adapter:**
+### 1) Write an agent adapter
 
 ```python
 # agent.py
@@ -65,7 +52,9 @@ class Agent:
         return AgentResponse(content=last)
 ```
 
-**2. Write a test set.** Single-turn cases can be defined in YAML:
+### 2) Define a test set
+
+Single-turn cases can be written in YAML:
 
 ```yaml
 # test-set.yaml
@@ -79,51 +68,35 @@ cases:
     iterations: 1
 ```
 
-Multi-turn conversations are defined directly in Python instead; see
-Features below.
+Multi-turn conversation tests are defined in Python; see the features and docs below.
 
-**3. Run it:**
+### 3) Run the evaluation
 
 ```bash
 evalite run test-set.yaml --agent agent.py
 ```
 
-The exit code reflects pass/fail, so this drops straight into CI.
+`evalite` exits with a pass/fail status, so it works cleanly in CI and local automation.
 
 ## Features
 
-- **Persistent storage**, SQLite or PostgreSQL (`[storage]` extra):
-  `--db` on `evalite run` persists a run, `evalite results` lists and
-  inspects past runs, `evalite db migrate` prepares a fresh database file.
-- **Built-in scorers**: exact/substring match, JSON path, regex,
-  tool-call verification, semantic similarity, and an LLM-judge pipeline
-  (extract, classify, weighted score) across OpenAI, Anthropic, Azure
-  OpenAI, Ollama, or any LiteLLM-supported model. A scorer is a plain
-  async `Protocol` (`score(input, expected, actual)`), so a custom scorer
-  plugs in exactly like a built-in one, no subclassing required.
-- **Conversation Runner**: `ConversationRunner` executes multi-turn
-  `ConversationTestCase`s. Follow-up turns can be a static, deterministic
-  `turn_inputs` list, or generated dynamically by a `ConversationDriver`
-  you implement, including one backed by an LLM.
-- `evalite serve` starts a REST + WebSocket API server (`[server]` extra)
-  for programmatic access to runs and live progress.
-- Proxy, mutual TLS, and custom CA-bundle support, plus automatic secret
-  redaction in logs, for running evalite in regulated or enterprise
-  network environments.
+- Persistent storage: SQLite or PostgreSQL via the `storage` extra. Use `--db` with `evalite run`, inspect results with `evalite results`, and initialize a database with `evalite db migrate`.
+- Built-in scorers: exact/substring match, JSON path, regex, tool-call verification, semantic similarity, and a multi-step LLM-judge pipeline for extraction, classification, and weighted scoring.
+- Multi-turn testing: `ConversationRunner` evaluates scripted or dynamically generated follow-up turns through a plain `ConversationDriver` implementation.
+- API access: `evalite serve` exposes a REST + WebSocket server for programmatic run access and live progress tracking.
+- Enterprise-friendly networking: proxy support, mutual TLS, custom CA bundles, and automatic secret redaction in logs.
+
+A scorer is just an async protocol with a `score(input, expected, actual)` method, so custom scoring logic plugs in without subclassing or framework-specific wrappers.
 
 ## Examples
 
-See [evalite-demos](https://github.com/githyuvi/evalite-demos) for full
-example applications built with evalite: an agent under test, an eval
-suite scored against it, and a viewer for the results.
+See [evalite-demos](https://github.com/githyuvi/evalite-demos) for full example applications built with `evalite`, including an agent under test, an evaluation suite, and a results viewer.
 
 ## Documentation
 
-See the [docs folder](https://github.com/githyuvi/evalite/tree/main/docs):
-[Protocols](https://github.com/githyuvi/evalite/blob/main/docs/protocols.md)
-for the `AgentAdapter`, `Scorer`, and `ConversationDriver` extension
-points, and the [CLI reference](https://github.com/githyuvi/evalite/blob/main/docs/cli.md)
-for `run`, `serve`, `db migrate`, and `results`.
+- [Protocols](https://github.com/githyuvi/evalite/blob/main/docs/protocols.md): the `AgentAdapter`, `Scorer`, and `ConversationDriver` extension points.
+- [CLI reference](https://github.com/githyuvi/evalite/blob/main/docs/cli.md): `run`, `serve`, `db migrate`, and `results`.
+- [Docs index](https://github.com/githyuvi/evalite/tree/main/docs): more project documentation and usage details.
 
 ## Contributing
 
